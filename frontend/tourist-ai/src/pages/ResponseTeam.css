@@ -1,0 +1,169 @@
+.response-team-page {
+  min-height: 100%;
+  padding: 2rem;
+  color: #f0f6fc;
+}
+
+.response-team-header,
+.response-team-section {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.response-team-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.response-team-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.response-team-icon {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 12px;
+  background: rgba(56, 139, 253, 0.16);
+  color: #58a6ff;
+  font-size: 1.8rem;
+}
+
+.response-team-eyebrow {
+  margin-bottom: 0.35rem;
+  color: #58a6ff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.response-team-header h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+}
+
+.response-team-header p,
+.response-section-heading p {
+  margin: 0.4rem 0 0;
+  color: #8b949e;
+}
+
+.response-team-status,
+.response-updated {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #2ed573;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.response-team-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  max-width: 1180px;
+  margin: 0 auto 1.75rem;
+}
+
+.response-summary-card,
+.response-unit-card {
+  border: 1px solid #30363d;
+  background: #161b22;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
+}
+
+.response-summary-card {
+  display: grid;
+  gap: 0.3rem;
+  padding: 1.1rem 1.25rem;
+  border-radius: 10px;
+}
+
+.response-summary-label,
+.response-summary-note {
+  color: #8b949e;
+  font-size: 0.8rem;
+}
+
+.response-summary-card strong {
+  color: #f0f6fc;
+  font-size: 1.7rem;
+}
+
+.response-team-section {
+  padding: 1.5rem;
+  border-top: 1px solid #30363d;
+}
+
+.response-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.response-section-heading h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.response-unit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.response-unit-card {
+  display: flex;
+  gap: 1rem;
+  padding: 1.15rem;
+  border-radius: 10px;
+}
+
+.response-unit-icon {
+  display: grid;
+  flex: 0 0 2.75rem;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9px;
+  font-size: 1.4rem;
+}
+
+.response-unit-icon-red { background: rgba(255, 71, 87, 0.15); color: #ff4757; }
+.response-unit-icon-green { background: rgba(46, 213, 115, 0.15); color: #2ed573; }
+.response-unit-icon-blue { background: rgba(56, 139, 253, 0.15); color: #58a6ff; }
+.response-unit-icon-orange { background: rgba(255, 165, 2, 0.15); color: #ffa502; }
+
+.response-unit-content { min-width: 0; flex: 1; }
+.response-unit-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.response-unit-title-row h3 { margin: 0; font-size: 1rem; }
+.response-unit-content > p { margin: 0.35rem 0 0; color: #8b949e; font-size: 0.86rem; }
+.response-availability { display: inline-flex; align-items: center; gap: 0.25rem; color: #2ed573; font-size: 0.72rem; white-space: nowrap; }
+.response-unit-meta { display: flex; flex-wrap: wrap; gap: 0.7rem 1rem; margin-top: 0.85rem; color: #8b949e; font-size: 0.75rem; }
+.response-unit-meta span { display: inline-flex; align-items: center; gap: 0.25rem; }
+.response-status-available { color: #2ed573; }
+.response-status-busy, .response-status-responding { color: #ffa502; }
+.response-status-offline { color: #ff4757; }
+.response-unit-assignment { margin-top: 0.7rem; color: #58a6ff; font-size: 0.74rem; }
+.response-status-button { margin-top: 0.7rem; padding: 0.35rem 0.6rem; border: 1px solid #30363d; border-radius: 6px; background: #0d1117; color: #c9d1d9; cursor: pointer; font-size: 0.7rem; }
+.response-summary-list { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 1rem; color: #8b949e; font-size: 0.72rem; }
+
+@media (max-width: 760px) {
+  .response-team-page { padding: 1.25rem; }
+  .response-team-header { flex-direction: column; }
+  .response-team-summary,
+  .response-unit-grid { grid-template-columns: 1fr; }
+  .response-team-section { padding: 1.25rem 0 0; }
+  .response-section-heading { align-items: flex-start; flex-direction: column; }
+  .response-unit-title-row { flex-direction: column; gap: 0.35rem; }
+}

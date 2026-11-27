@@ -1,0 +1,23 @@
+.alert-visibility-toggle {
+  align-self: center;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #3b4652;
+  border-radius: 6px;
+  background: #161b22;
+  color: #c9d1d9;
+  font-size: 0.68rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.alert-visibility-toggle:hover {
+  border-color: #58a6ff;
+  color: #58a6ff;
+}
+
+@media (max-width: 600px) {
+  .notification-feed article { flex-wrap: wrap; }
+  .alert-visibility-toggle { margin-left: 1rem; }
+}

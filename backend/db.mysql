@@ -1,0 +1,683 @@
+﻿-- ============================================================
+--  TouristSafety AI  |  Complete MySQL Query Reference
+--  Database : TouristSafety_db
+--  Engine   : MySQL 8+ / MariaDB 10.6+
+--  ORM      : Sequelize v6  (Node.js backend)
+-- ============================================================
+-- All queries below are the exact SQL that Sequelize generates
+-- (or raw SQL used directly in the codebase).
+-- Sections follow the same structure as the backend controllers.
+-- ============================================================
+
+USE `touristsafety_db`;
+
+
+-- ════════════════════════════════════════════════════════════
+--  1. SCHEMA  –  Table Definitions (auto-created by Sequelize)
+-- ════════════════════════════════════════════════════════════
+
+-- ── 1.1 users ──────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `users` (
+  `id`                  INT UNSIGNED     NOT NULL AUTO_INCREMENT,
+  `name`                VARCHAR(80)      NOT NULL,
+  `email`               VARCHAR(120)     NOT NULL UNIQUE,
+  `password`            VARCHAR(255)     NOT NULL,
+  `phone`               VARCHAR(20)      DEFAULT NULL,
+  `nationality`         VARCHAR(60)      DEFAULT NULL,
+  `avatar`              VARCHAR(255)     DEFAULT '',
+  `role`                ENUM('tourist','admin') DEFAULT 'tourist',
+  `emergency_contacts`  JSON             DEFAULT (JSON_ARRAY()),
+  `saved_destinations`  JSON             DEFAULT (JSON_ARRAY()),
+  `preferences`         JSON             DEFAULT (JSON_OBJECT('notifications',TRUE,'language','en','theme','dark')),
+  `last_seen`           DATETIME         DEFAULT CURRENT_TIMESTAMP,
+  `support_status`      ENUM('open','closed') NOT NULL DEFAULT 'open',
+  `support_closed_at`   DATETIME         DEFAULT NULL,
+  `created_at`          DATETIME         NOT NULL,
+  `updated_at`          DATETIME         NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ── 1.2 user_sessions ──────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `touristsafety_db`.`user_sessions` (
+  `id`            CHAR(36)       NOT NULL,
+  `user_id`       INT UNSIGNED   NOT NULL,
+  `ip_address`    VARCHAR(45)   DEFAULT NULL,
+  `user_agent`    VARCHAR(512)  DEFAULT NULL,
+  `last_seen_at`  DATETIME      NOT NULL,
+  `expires_at`    DATETIME      NOT NULL,
+  `revoked_at`    DATETIME      DEFAULT NULL,
+  `created_at`    DATETIME      NOT NULL,
+  `updated_at`    DATETIME      NOT NULL,
+  PRIMARY KEY (`id`),
+  INDEX `idx_user_sessions_active` (`user_id`, `revoked_at`, `expires_at`),
+  CONSTRAINT `fk_user_session_user`
+    FOREIGN KEY (`user_id`) REFERENCES `touristsafety_db`.`users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- ── 1.3 safety_zones ───────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `safety_zones` (
+  `id`           INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+  `name`         VARCHAR(120)    NOT NULL,
+  `latitude`     DECIMAL(10,7)   NOT NULL,
+  `longitude`    DECIMAL(10,7)   NOT NULL,
+  `risk_level`   ENUM('low','moderate','high','critical') DEFAULT 'low',
+  `risk_score`   TINYINT UNSIGNED DEFAULT 0,
+  `hazard_types` JSON            DEFAULT (JSON_ARRAY()),
+  `description`  TEXT            DEFAULT NULL,
+  `report_count` INT UNSIGNED    DEFAULT 0,
+  `is_active`    TINYINT(1)      DEFAULT 1,
+  `last_updated` DATETIME        DEFAULT CURRENT_TIMESTAMP,
+  `created_at`   DATETIME        NOT NULL,
+  `updated_at`   DATETIME        NOT NULL,
+  PRIMARY KEY (`id`),
+  INDEX `idx_risk_level`       (`risk_level`),
+  INDEX `idx_lat_lng`          (`latitude`, `longitude`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- ── 1.4 emergencies ────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `emergencies` (
+  `id`               INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+  `user_id`          INT UNSIGNED    NOT NULL,
+  `type`             ENUM('sos','medical','police','fire','accident','lost') DEFAULT 'sos',
+  `latitude`         DECIMAL(10,7)   NOT NULL,
+  `longitude`        DECIMAL(10,7)   NOT NULL,
+  `address`          VARCHAR(255)    DEFAULT NULL,
+  `message`          TEXT            DEFAULT 'Emergency SOS triggered',
+  `status`           ENUM('pending','dispatched','in_progress','resolved','cancelled') DEFAULT 'pending',
+  `assigned_team`    VARCHAR(100)    DEFAULT NULL,
+  `nearby_services`  JSON            DEFAULT (JSON_ARRAY()),
+  `responder_note`   TEXT            DEFAULT NULL,
+  `resolved_at`      DATETIME        DEFAULT NULL,
+  `created_at`       DATETIME        NOT NULL,
+  `updated_at`       DATETIME        NOT NULL,
+  PRIMARY KEY (`id`),
+  INDEX `idx_user_id`  (`user_id`),
+  INDEX `idx_status`   (`status`),
+  INDEX `idx_lat_lng`  (`latitude`, `longitude`),
+  CONSTRAINT `fk_emergency_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- ── 1.5 trips ──────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `trips` (
+  `id`                  INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+  `user_id`             INT UNSIGNED    NOT NULL,
+  `title`               VARCHAR(150)    NOT NULL,
+  `destination`         VARCHAR(150)    NOT NULL,
+  `origin`              VARCHAR(150)    DEFAULT NULL,
+  `start_date`          DATE            NOT NULL,
+  `end_date`            DATE            NOT NULL,
+  `travelers`           TINYINT UNSIGNED DEFAULT 1,
+  `budget`              DECIMAL(12,2)   DEFAULT NULL,
+  `currency`            VARCHAR(5)      DEFAULT 'USD',
+  `transport_mode`      VARCHAR(50)     DEFAULT 'Bus',
+  `best_route`          TEXT            DEFAULT NULL,
+  `ticket_info`         TEXT            DEFAULT NULL,
+  `travel_time`         VARCHAR(50)     DEFAULT 'Morning',
+  `suggested_places`    JSON            DEFAULT (JSON_ARRAY()),
+  `status`              ENUM('planned','ongoing','completed','cancelled') DEFAULT 'planned',
+  `safety_score`        TINYINT UNSIGNED DEFAULT NULL,
+  `risk_level`          ENUM('low','moderate','high','critical') DEFAULT NULL,
+  `ai_recommendations`  JSON            DEFAULT (JSON_ARRAY()),
+  `itinerary`           JSON            DEFAULT (JSON_ARRAY()),
+  `logistics`           JSON            DEFAULT (JSON_OBJECT()),
+  `preferences`         JSON            DEFAULT (JSON_OBJECT()),
+  `budget_breakdown`    JSON            DEFAULT (JSON_OBJECT()),
+  `generation_metadata` JSON            DEFAULT (JSON_OBJECT()),
+  `alerts`              JSON            DEFAULT (JSON_ARRAY()),
+  -- Preference fields added in migration (addTripPreferenceColumns.js)
+  `travel_style`        VARCHAR(50)     DEFAULT 'balanced',
+  `interests`           VARCHAR(255)    DEFAULT NULL,
+  `food_preferences`    VARCHAR(255)    DEFAULT NULL,
+  `accommodation`       VARCHAR(50)     DEFAULT 'mid-range',
+  `activity_preferences` VARCHAR(255)   DEFAULT NULL,
+  `pace`                VARCHAR(50)     DEFAULT 'comfortable',
+  `created_at`          DATETIME        NOT NULL,
+  `updated_at`          DATETIME        NOT NULL,
+  PRIMARY KEY (`id`),
+  INDEX `idx_user_id` (`user_id`),
+  INDEX `idx_status`  (`status`),
+  CONSTRAINT `fk_trip_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- ── 1.6 support_messages ───────────────────────────────────
+CREATE TABLE IF NOT EXISTS `touristsafety_db`.`support_messages` (
+  `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`     INT UNSIGNED NOT NULL,
+  `sender_id`   INT UNSIGNED DEFAULT NULL,
+  `sender_role` ENUM('tourist','admin') NOT NULL,
+  `read_by_admin` TINYINT(1) NOT NULL DEFAULT 0,
+  `message`     TEXT NOT NULL,
+  `created_at`  DATETIME NOT NULL,
+  `updated_at`  DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  INDEX `idx_support_user_id` (`user_id`),
+  CONSTRAINT `fk_support_message_user`
+    FOREIGN KEY (`user_id`) REFERENCES `touristsafety_db`.`users`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_support_message_sender`
+    FOREIGN KEY (`sender_id`) REFERENCES `touristsafety_db`.`users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- ── 1.7 admin_alerts ───────────────────────────────────────
+CREATE TABLE IF NOT EXISTS `touristsafety_db`.`admin_alerts` (
+  `id`                   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title`                VARCHAR(160) NOT NULL,
+  `description`          TEXT NOT NULL,
+  `severity`             ENUM('info','warning','critical') NOT NULL DEFAULT 'warning',
+  `target_zone`          VARCHAR(160) DEFAULT NULL,
+  `visible_to_tourists`  TINYINT(1) NOT NULL DEFAULT 1,
+  `created_by`           INT UNSIGNED DEFAULT NULL,
+  `created_at`           DATETIME NOT NULL,
+  `updated_at`           DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  INDEX `idx_alert_visibility_created` (`visible_to_tourists`, `created_at`),
+  CONSTRAINT `fk_admin_alert_creator`
+    FOREIGN KEY (`created_by`) REFERENCES `touristsafety_db`.`users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- ════════════════════════════════════════════════════════════
+--  2. MIGRATION QUERIES
+-- ════════════════════════════════════════════════════════════
+-- Run: node scripts/addTripPreferenceColumns.js
+-- (safe to run multiple times – skips already-existing columns)
+
+SELECT COUNT(*) AS cnt
+FROM   information_schema.COLUMNS
+WHERE  TABLE_SCHEMA = 'TouristSafety_db'
+  AND  TABLE_NAME   = 'trips'
+  AND  COLUMN_NAME  = 'travel_style';           -- repeat for each column
+
+ALTER TABLE `trips` ADD COLUMN `travel_style`         VARCHAR(50)  DEFAULT 'balanced'    AFTER `alerts`;
+ALTER TABLE `trips` ADD COLUMN `interests`            VARCHAR(255) DEFAULT NULL          AFTER `travel_style`;
+ALTER TABLE `trips` ADD COLUMN `food_preferences`     VARCHAR(255) DEFAULT NULL          AFTER `interests`;
+ALTER TABLE `trips` ADD COLUMN `accommodation`        VARCHAR(50)  DEFAULT 'mid-range'   AFTER `food_preferences`;
+ALTER TABLE `trips` ADD COLUMN `activity_preferences` VARCHAR(255) DEFAULT NULL          AFTER `accommodation`;
+ALTER TABLE `trips` ADD COLUMN `pace`                 VARCHAR(50)  DEFAULT 'comfortable' AFTER `activity_preferences`;
+ALTER TABLE `trips` ADD COLUMN `travel_time`          VARCHAR(50)  DEFAULT 'Morning'     AFTER `pace`;
+
+
+-- ════════════════════════════════════════════════════════════
+--  3. AUTH QUERIES  (authController.js)
+-- ════════════════════════════════════════════════════════════
+
+-- 3.1  Check if email already registered (POST /api/auth/register)
+SELECT `id`, `name`, `email`, `role`
+FROM   `users`
+WHERE  `email` = 'user@example.com'
+LIMIT  1;
+
+-- 3.2  Register a new user
+INSERT INTO `users`
+  (`name`, `email`, `password`, `phone`, `nationality`, `created_at`, `updated_at`)
+VALUES
+  ('Jane Doe', 'jane@example.com', '<bcrypt_hash>', '+91 9876543210', 'IN',
+   NOW(), NOW());
+
+-- 3.3  Login – fetch user with password hash
+SELECT `id`, `name`, `email`, `password`, `role`,
+       `phone`, `nationality`, `avatar`, `last_seen`
+FROM   `users`
+WHERE  `email` = 'jane@example.com'
+LIMIT  1;
+
+-- 3.4  Update last_seen on successful login
+UPDATE `users`
+SET    `last_seen`  = NOW(),
+       `updated_at` = NOW()
+WHERE  `id` = 1;
+
+
+-- ════════════════════════════════════════════════════════════
+--  4. USER QUERIES  (userController.js)
+-- ════════════════════════════════════════════════════════════
+
+-- 4.1  Get own profile (GET /api/user/profile)
+SELECT `id`, `name`, `email`, `phone`, `nationality`, `avatar`,
+       `role`, `emergency_contacts`, `saved_destinations`,
+       `preferences`, `last_seen`, `created_at`, `updated_at`
+FROM   `users`
+WHERE  `id` = 1;
+
+-- 4.2  Update profile fields (PUT /api/user/profile)
+UPDATE `users`
+SET    `name`               = 'Jane Doe',
+       `phone`              = '+91 9876543210',
+       `nationality`        = 'IN',
+       `avatar`             = 'https://cdn.example.com/avatar.jpg',
+       `emergency_contacts` = '[{"name":"Mom","phone":"9999999999","relation":"Mother"}]',
+       `saved_destinations` = '["Bali","Paris"]',
+       `preferences`        = '{"notifications":true,"language":"en","theme":"dark"}',
+       `updated_at`         = NOW()
+WHERE  `id` = 1;
+
+-- 4.3  Count user's trips (GET /api/user/stats)
+SELECT COUNT(*) AS `count`
+FROM   `trips`
+WHERE  `user_id` = 1;
+
+-- 4.4  Count user's SOS alerts (GET /api/user/stats)
+SELECT COUNT(*) AS `count`
+FROM   `emergencies`
+WHERE  `user_id` = 1;
+
+
+-- ════════════════════════════════════════════════════════════
+--  5. EMERGENCY / SOS QUERIES  (emergencyController.js)
+-- ════════════════════════════════════════════════════════════
+
+-- 5.1  Create new SOS alert (POST /api/emergency/sos)
+INSERT INTO `emergencies`
+  (`user_id`, `type`, `latitude`, `longitude`, `address`,
+   `message`, `status`, `nearby_services`, `created_at`, `updated_at`)
+VALUES
+  (1, 'sos', 28.6315, 77.2167, 'Connaught Place, Delhi',
+   'Help! I feel unsafe.', 'pending',
+   '[{"name":"City Police HQ","type":"police","phone":"100","distance":850}]',
+   NOW(), NOW());
+
+-- 5.2  Get own emergency history (GET /api/emergency/history)
+SELECT *
+FROM   `emergencies`
+WHERE  `user_id` = 1
+ORDER  BY `created_at` DESC
+LIMIT  20;
+
+
+-- ════════════════════════════════════════════════════════════
+--  6. TRIP PLANNER QUERIES  (travelController.js)
+-- ════════════════════════════════════════════════════════════
+
+-- 6.1  Manual trip create (POST /api/travel/plan)
+INSERT INTO `trips`
+  (`user_id`, `title`, `destination`, `origin`,
+   `start_date`, `end_date`, `travelers`, `budget`, `currency`,
+   `transport_mode`, `best_route`, `ticket_info`, `travel_time`,
+   `suggested_places`, `itinerary`, `logistics`, `status`,
+   `created_at`, `updated_at`)
+VALUES
+  (1, 'Mumbai Explorer', 'Mumbai', 'Delhi',
+   '2026-10-01', '2026-10-07', 2, 30000.00, 'INR',
+   'Aeroplane', NULL, NULL, 'Morning',
+   '[]', '[]', '{}', 'planned',
+   NOW(), NOW());
+
+-- 6.2  AI-generated trip save (POST /api/travel/generate)
+INSERT INTO `trips`
+  (`user_id`, `title`, `destination`, `origin`,
+   `start_date`, `end_date`, `travelers`, `budget`, `currency`,
+   `transport_mode`, `travel_time`, `suggested_places`, `itinerary`,
+   `preferences`, `budget_breakdown`, `generation_metadata`, `alerts`,
+   `status`, `travel_style`, `interests`, `food_preferences`,
+   `accommodation`, `activity_preferences`, `pace`,
+   `created_at`, `updated_at`)
+VALUES
+  (1, 'Goa Escape', 'Goa', 'Bangalore',
+   '2026-12-20', '2026-12-27', 3, 45000.00, 'INR',
+   'Aeroplane', 'Morning', '[]', '[]',
+   '{}', '{}', '{"generatedAt":"2026-09-08T13:00:00Z"}', '[]',
+   'planned', 'balanced', 'beaches, culture', 'seafood',
+   'mid-range', 'snorkeling, walking', 'comfortable',
+   NOW(), NOW());
+
+-- 6.3  Fetch all trips for logged-in user (GET /api/travel/trips)
+SELECT *
+FROM   `trips`
+WHERE  `user_id` = 1
+ORDER  BY `start_date` DESC;
+
+-- 6.4  Fetch single trip by ID (GET /api/travel/trips/:id)
+SELECT *
+FROM   `trips`
+WHERE  `id`      = 5
+  AND  `user_id` = 1
+LIMIT  1;
+
+-- 6.5  Update trip fields (PUT /api/travel/trips/:id)
+UPDATE `trips`
+SET    `title`               = 'Goa Beach Holiday',
+       `status`              = 'ongoing',
+       `transport_mode`      = 'Car',
+       `travel_style`        = 'luxury',
+       `interests`           = 'beaches, nightlife',
+       `food_preferences`    = 'seafood',
+       `accommodation`       = 'luxury',
+       `activity_preferences`= 'diving, surfing',
+       `pace`                = 'relaxed',
+       `updated_at`          = NOW()
+WHERE  `id`      = 5
+  AND  `user_id` = 1;
+
+-- 6.6  Regenerate trip – update AI output fields (POST /api/travel/trips/:id/regenerate)
+UPDATE `trips`
+SET    `itinerary`           = '[ ... ]',
+       `suggested_places`    = '[ ... ]',
+       `budget_breakdown`    = '{ ... }',
+       `generation_metadata` = '{"generatedAt":"2026-09-08T15:00:00Z"}',
+       `alerts`              = '[]',
+       `updated_at`          = NOW()
+WHERE  `id`      = 5
+  AND  `user_id` = 1;
+
+-- 6.7  Delete a trip (DELETE /api/travel/trips/:id)
+DELETE FROM `trips`
+WHERE  `id`      = 5
+  AND  `user_id` = 1;
+
+
+-- ════════════════════════════════════════════════════════════
+--  7. ADMIN – STATS QUERIES  (adminController.js → getAdminStats)
+-- ════════════════════════════════════════════════════════════
+
+-- 7.1  Total users / by role
+SELECT COUNT(*) AS `count` FROM `users`;
+SELECT COUNT(*) AS `count` FROM `users` WHERE `role` = 'tourist';
+SELECT COUNT(*) AS `count` FROM `users` WHERE `role` = 'admin';
+
+-- 7.2  Emergency counts
+SELECT COUNT(*) AS `count` FROM `emergencies`;
+SELECT COUNT(*) AS `count` FROM `emergencies`
+  WHERE `status` IN ('pending','dispatched','in_progress');
+SELECT COUNT(*) AS `count` FROM `emergencies` WHERE `status` = 'pending';
+SELECT COUNT(*) AS `count` FROM `emergencies`
+  WHERE `status` IN ('dispatched','in_progress');
+SELECT COUNT(*) AS `count` FROM `emergencies` WHERE `status` = 'resolved';
+
+-- 7.3  Safety zone counts
+SELECT COUNT(*) AS `count` FROM `safety_zones`;
+SELECT COUNT(*) AS `count` FROM `safety_zones` WHERE `is_active` = 1;
+SELECT COUNT(*) AS `count` FROM `safety_zones`
+  WHERE `risk_level` IN ('high','critical');
+
+-- 7.4  Trip counts
+SELECT COUNT(*) AS `count` FROM `trips`;
+SELECT COUNT(*) AS `count` FROM `trips`
+  WHERE `status` IN ('planned','ongoing');
+
+-- 7.5  Emergencies grouped by status
+SELECT `status`, COUNT(`id`) AS `count`
+FROM   `emergencies`
+GROUP  BY `status`;
+
+-- 7.6  Emergencies grouped by type
+SELECT `type`, COUNT(`id`) AS `count`
+FROM   `emergencies`
+GROUP  BY `type`;
+
+-- 7.7  Safety zones grouped by risk level
+SELECT `risk_level`, COUNT(`id`) AS `count`
+FROM   `safety_zones`
+GROUP  BY `risk_level`;
+
+
+-- ════════════════════════════════════════════════════════════
+--  8. ADMIN – EMERGENCY MANAGEMENT  (adminController.js)
+-- ════════════════════════════════════════════════════════════
+
+-- 8.1  List all emergencies with owner details, priority-sorted
+--      (GET /api/admin/emergencies)
+SELECT  e.*,
+        u.`id`                 AS `user.id`,
+        u.`name`               AS `user.name`,
+        u.`email`              AS `user.email`,
+        u.`phone`              AS `user.phone`,
+        u.`nationality`        AS `user.nationality`,
+        u.`emergency_contacts` AS `user.emergency_contacts`
+FROM    `emergencies` e
+JOIN    `users` u ON u.`id` = e.`user_id`
+-- optional filters applied via WHERE when ?status= or ?type= provided
+ORDER   BY
+  CASE
+    WHEN e.`status` = 'pending'     THEN 1
+    WHEN e.`status` = 'dispatched'  THEN 2
+    WHEN e.`status` = 'in_progress' THEN 3
+    WHEN e.`status` = 'resolved'    THEN 4
+    ELSE 5
+  END ASC,
+  e.`created_at` DESC;
+
+-- 8.2  Filter by active status
+SELECT * FROM `emergencies`
+WHERE  `status` IN ('pending','dispatched','in_progress');
+
+-- 8.3  Filter by type
+SELECT * FROM `emergencies`
+WHERE  `type` = 'medical';
+
+-- 8.4  Find single emergency by PK (with user join)
+SELECT  e.*, u.`name`, u.`phone`
+FROM    `emergencies` e
+JOIN    `users` u ON u.`id` = e.`user_id`
+WHERE   e.`id` = 3;
+
+-- 8.5  Update emergency status / team assignment
+UPDATE `emergencies`
+SET    `status`         = 'dispatched',
+       `assigned_team`  = 'Trauma & Paramedic Unit 1',
+       `responder_note` = 'Team dispatched, ETA 8 min',
+       `updated_at`     = NOW()
+WHERE  `id` = 3;
+
+-- 8.6  Mark emergency resolved (sets resolved_at timestamp)
+UPDATE `emergencies`
+SET    `status`      = 'resolved',
+       `resolved_at` = NOW(),
+       `updated_at`  = NOW()
+WHERE  `id` = 3;
+
+
+-- ════════════════════════════════════════════════════════════
+--  9. ADMIN – SAFETY ZONE MANAGEMENT  (adminController.js)
+-- ════════════════════════════════════════════════════════════
+
+-- 9.1  List all zones sorted by risk (GET /api/admin/zones)
+SELECT *
+FROM   `safety_zones`
+ORDER  BY `risk_score` DESC, `name` ASC;
+
+-- 9.2  Create a new safety zone (POST /api/admin/zones)
+INSERT INTO `safety_zones`
+  (`name`, `latitude`, `longitude`, `risk_level`, `risk_score`,
+   `hazard_types`, `description`, `is_active`, `last_updated`,
+   `created_at`, `updated_at`)
+VALUES
+  ('New Tourist Spot', 22.3000, 73.1800, 'moderate', 48,
+   '["traffic","scam"]', 'New zone description.', 1, NOW(),
+   NOW(), NOW());
+
+-- 9.3  Update a safety zone (PUT /api/admin/zones/:id)
+UPDATE `safety_zones`
+SET    `risk_level`  = 'high',
+       `risk_score`  = 72,
+       `hazard_types`= '["theft","harassment"]',
+       `is_active`   = 1,
+       `last_updated`= NOW(),
+       `updated_at`  = NOW()
+WHERE  `id` = 2;
+
+-- 9.4  Delete a safety zone (DELETE /api/admin/zones/:id)
+DELETE FROM `safety_zones`
+WHERE  `id` = 2;
+
+
+-- ════════════════════════════════════════════════════════════
+--  10. ADMIN – USER MANAGEMENT  (adminController.js)
+-- ════════════════════════════════════════════════════════════
+
+-- 10.1  List all users (no passwords) (GET /api/admin/users)
+SELECT `id`, `name`, `email`, `phone`, `nationality`, `avatar`,
+       `role`, `emergency_contacts`, `saved_destinations`,
+       `preferences`, `last_seen`, `created_at`, `updated_at`
+FROM   `users`
+ORDER  BY `created_at` DESC;
+
+-- 10.2  Count trips per user
+SELECT COUNT(*) AS `count`
+FROM   `trips`
+WHERE  `user_id` = 1;
+
+-- 10.3  Count SOS alerts per user
+SELECT COUNT(*) AS `count`
+FROM   `emergencies`
+WHERE  `user_id` = 1;
+
+-- 10.4  Get latest trip for user (destination, status, risk_level)
+SELECT `destination`, `status`, `risk_level`
+FROM   `trips`
+WHERE  `user_id` = 1
+ORDER  BY `created_at` DESC
+LIMIT  1;
+
+-- 10.5  Change user role (PATCH /api/admin/users/:id/role)
+UPDATE `users`
+SET    `role`       = 'admin',
+       `updated_at` = NOW()
+WHERE  `id` = 4;
+
+
+-- ════════════════════════════════════════════════════════════
+--  11. ADMIN – TRIP MANAGEMENT  (adminController.js)
+-- ════════════════════════════════════════════════════════════
+
+-- 11.1  List all trips with user info (GET /api/admin/trips)
+SELECT  t.*,
+        u.`id`          AS `user.id`,
+        u.`name`        AS `user.name`,
+        u.`email`       AS `user.email`,
+        u.`phone`       AS `user.phone`,
+        u.`nationality` AS `user.nationality`
+FROM    `trips` t
+JOIN    `users` u ON u.`id` = t.`user_id`
+ORDER   BY t.`created_at` DESC
+LIMIT   150;
+
+-- 11.2  Filter trips by status
+SELECT  t.*, u.`name`, u.`email`
+FROM    `trips` t
+JOIN    `users` u ON u.`id` = t.`user_id`
+WHERE   t.`status` = 'planned'
+ORDER   BY t.`created_at` DESC
+LIMIT   150;
+
+
+-- ════════════════════════════════════════════════════════════
+--  12. SEEDER QUERIES  (scripts/seed.js)
+-- ════════════════════════════════════════════════════════════
+
+-- 12.1  Upsert safety zone (findOrCreate)
+SELECT * FROM `safety_zones` WHERE `name` = 'Connaught Place, Delhi' LIMIT 1;
+-- If not found, insert:
+INSERT INTO `safety_zones`
+  (`name`,`latitude`,`longitude`,`risk_level`,`risk_score`,
+   `hazard_types`,`description`,`created_at`,`updated_at`)
+VALUES
+  ('Connaught Place, Delhi',28.6315,77.2167,'moderate',52,
+   '["theft","scam"]','Busy commercial hub with pickpocket risk',NOW(),NOW());
+
+-- 12.2  Upsert admin user (findOrCreate)
+SELECT * FROM `users` WHERE `email` = 'admin@touristsafety.com' LIMIT 1;
+-- If not found, insert:
+INSERT INTO `users`
+  (`name`,`email`,`password`,`role`,`created_at`,`updated_at`)
+VALUES
+  ('Admin','admin@touristsafety.com','<bcrypt_hash>','admin',NOW(),NOW());
+
+
+-- ════════════════════════════════════════════════════════════
+--  13. SYNCDB QUERIES  (scripts/syncDB.js)
+-- ════════════════════════════════════════════════════════════
+
+-- 13.1  Drop all tables for force-reset (--force flag only ⚠️)
+SET FOREIGN_KEY_CHECKS = 0;
+
+SELECT `table_name`
+FROM   `information_schema`.`tables`
+WHERE  `table_schema` = 'TouristSafety_db';
+
+DROP TABLE IF EXISTS `emergencies`;
+DROP TABLE IF EXISTS `trips`;
+DROP TABLE IF EXISTS `users`;
+DROP TABLE IF EXISTS `safety_zones`;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- 13.2  Safe alter sync (default – adds new columns, keeps data)
+-- Sequelize calls: ALTER TABLE ... ADD COLUMN / MODIFY COLUMN per model field
+
+
+-- ════════════════════════════════════════════════════════════
+--  14. USEFUL DIAGNOSTIC QUERIES
+--      (run in MySQL Workbench / CLI to inspect live data)
+-- ════════════════════════════════════════════════════════════
+
+-- 14.1  Show all table columns for the trips table
+SELECT `COLUMN_NAME`, `DATA_TYPE`, `COLUMN_DEFAULT`, `IS_NULLABLE`
+FROM   `information_schema`.`COLUMNS`
+WHERE  `TABLE_SCHEMA` = 'TouristSafety_db'
+  AND  `TABLE_NAME`   = 'trips'
+ORDER  BY `ORDINAL_POSITION`;
+
+-- 14.2  Quick row counts across all tables
+SELECT 'users'        AS `table`, COUNT(*) AS `rows` FROM `users`
+UNION ALL
+SELECT 'safety_zones',                                 COUNT(*) FROM `safety_zones`
+UNION ALL
+SELECT 'emergencies',                                  COUNT(*) FROM `emergencies`
+UNION ALL
+SELECT 'trips',                                        COUNT(*) FROM `trips`;
+
+-- 14.3  Active (pending/dispatched/in_progress) emergencies with tourist details
+SELECT e.`id`, e.`type`, e.`status`, e.`latitude`, e.`longitude`,
+       e.`address`, e.`created_at`,
+       u.`name` AS tourist_name, u.`phone`
+FROM   `emergencies` e
+JOIN   `users` u ON u.`id` = e.`user_id`
+WHERE  e.`status` IN ('pending','dispatched','in_progress')
+ORDER  BY e.`created_at` ASC;
+
+-- 14.4  High-risk safety zones
+SELECT `name`, `risk_level`, `risk_score`, `hazard_types`, `is_active`
+FROM   `safety_zones`
+WHERE  `risk_level` IN ('high','critical')
+ORDER  BY `risk_score` DESC;
+
+-- 14.5  All trips with owner – ordered by departure date
+SELECT t.`id`, t.`title`, t.`destination`, t.`origin`,
+       t.`start_date`, t.`end_date`, t.`status`,
+       t.`travel_style`, t.`accommodation`, t.`pace`,
+       t.`budget`, t.`currency`,
+       u.`name` AS tourist_name, u.`email`
+FROM   `trips` t
+JOIN   `users` u ON u.`id` = t.`user_id`
+ORDER  BY t.`start_date` ASC;
+
+-- 14.6  Users who have never triggered an SOS
+SELECT u.`id`, u.`name`, u.`email`, u.`nationality`
+FROM   `users` u
+WHERE  u.`id` NOT IN (SELECT DISTINCT `user_id` FROM `emergencies`);
+
+-- 14.7  Resolution rate for emergencies
+SELECT
+  COUNT(*)                                                     AS total,
+  SUM(CASE WHEN `status` = 'resolved' THEN 1 ELSE 0 END)     AS resolved,
+  ROUND(
+    SUM(CASE WHEN `status` = 'resolved' THEN 1 ELSE 0 END)
+    / COUNT(*) * 100, 1
+  )                                                            AS resolution_pct
+FROM `emergencies`;
+
+-- 14.8  Average trip budget by travel style
+SELECT `travel_style`,
+       COUNT(*)                AS trip_count,
+       ROUND(AVG(`budget`), 2) AS avg_budget,
+       MAX(`budget`)           AS max_budget
+FROM   `trips`
+WHERE  `budget` IS NOT NULL
+GROUP  BY `travel_style`
+ORDER  BY avg_budget DESC;
